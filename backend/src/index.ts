@@ -1,9 +1,7 @@
-import { config } from 'dotenv';
 import { app } from './app';
+import { env } from './config/env';
 
-config();
-
-const PORT = Number(process.env.PORT) || 4000;
+const PORT = env.PORT;
 
 app.listen(PORT, () => {
   console.log(`API server listening on port ${PORT}`);

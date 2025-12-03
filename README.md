@@ -11,15 +11,18 @@
 
 ## Backend (текущий прогресс)
 
-- Node.js + TypeScript, Express, Prisma, PostgreSQL.
-- Скрипты: `npm run dev`, `npm run build`, `npm start` (после сборки).
-- Настройки среды: скопируйте `backend/.env.example` → `backend/.env` и задайте `DATABASE_URL`, `JWT_SECRET`, `PORT`.
-- Проверка готовности: `curl http://localhost:4000/health` после `npm run dev`.
+- Node.js + TypeScript, Express 5, Prisma 5, PostgreSQL.
+- Структура модулей: `auth`, `goals`, `tasks`, `sessions`, `stats`, общие middlewares и PrismaClient.
+- Скрипты: `npm run dev`, `npm run build`, `npm start`.
+- `.env`: скопируйте `backend/.env.example` и задайте `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL`, `PORT`.
+- Prisma: схема описана, сгенерирован клиент и миграция (`prisma/migrations/0001_init`). Примените вручную командой `npx prisma migrate dev --name init` после подключения к PostgreSQL.
+- API: реализованы `/auth` (register/login/refresh), CRUD для `/goals` и `/tasks` (с фильтрами и связью с Notion ID), `/sessions` (start/finish/daily/weekly) и `/stats` (daily/weekly агрегаты).
+- Проверка готовности: `npm run dev` в `backend/` и `curl http://localhost:4000/health`.
 
 ## Следующие шаги
 
-1. Дописать Prisma-схему и миграции.
-2. Реализовать модули Auth/Goals/Tasks/Sessions/Stats.
-3. Инициализировать фронтенд и телеграм-бот согласно плану.
+1. Настроить реальную базу, прогнать `prisma migrate dev` и проверить основные сценарии (регистрация, CRUD задач, расчёт статистики).
+2. Начать работу над интеграционными сервисами (Notion/Telegram) и веб-клиентом согласно [plan.md](plan.md).
+3. Вести документацию в `docs/` по мере появления новых модулей.
 
 Все изменения фиксируйте небольшими коммитами и сверяйтесь с планом.
