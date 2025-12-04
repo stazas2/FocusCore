@@ -41,6 +41,8 @@ taskRouter.post('/', async (req, res, next) => {
       plannedDay,
     });
 
+    const isDone = data.status === 'done';
+
     const task = await prisma.task.create({
       data: {
         title: data.title,
@@ -48,6 +50,7 @@ taskRouter.post('/', async (req, res, next) => {
         status: data.status,
         priority: data.priority,
         plannedDay,
+        completedAt: isDone ? new Date() : null,
         goalId: data.goalId,
         userId: req.user!.userId,
         notionPageId: notionPage.id,
@@ -116,6 +119,9 @@ taskRouter.patch('/:id', async (req, res, next) => {
 
     const nextPlannedDay = data.plannedDay === undefined ? task.plannedDay : normalizePlannedDay(data.plannedDay);
     const nextStatus = (data.status ?? task.status) as TaskStatus;
+    const statusToDone = task.status !== 'done' && nextStatus === 'done';
+    const statusFromDone = task.status === 'done' && nextStatus !== 'done';
+    const nextCompletedAt = statusToDone ? new Date() : statusFromDone ? null : task.completedAt;
 
     await updateNotionTask(req.user!.userId, task.notionPageId, {
       title: data.title ?? task.title,
@@ -132,6 +138,7 @@ taskRouter.patch('/:id', async (req, res, next) => {
         status: nextStatus,
         priority: data.priority ?? task.priority,
         plannedDay: nextPlannedDay,
+        completedAt: nextCompletedAt,
         goalId: data.goalId === undefined ? task.goalId : data.goalId,
         notionSyncedAt: new Date(),
       },

@@ -45,6 +45,7 @@ model Task {
   status           String
   priority         Int
   plannedDay       DateTime?
+  completedAt      DateTime?
   notionPageId     String?   @unique
   notionSyncedAt   DateTime?
   createdAt        DateTime  @default(now())

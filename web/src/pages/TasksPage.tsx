@@ -10,6 +10,12 @@ interface CreateTaskPayload {
   goalId?: string;
 }
 
+const statusLabels: Record<TaskStatus, string> = {
+  todo: 'к выполнению',
+  in_progress: 'в процессе',
+  done: 'готово',
+};
+
 export const TasksPage = () => {
   const { accessToken } = useAuth();
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -59,6 +65,7 @@ export const TasksPage = () => {
       setPriority(3);
       setPlannedDay('');
       await loadTasks();
+      window.dispatchEvent(new Event('focuscore:refresh-stats'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось создать задачу');
     }
@@ -73,6 +80,7 @@ export const TasksPage = () => {
         body: { status },
       });
       await loadTasks();
+      window.dispatchEvent(new Event('focuscore:refresh-stats'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось обновить задачу');
     }
@@ -83,64 +91,99 @@ export const TasksPage = () => {
     try {
       await apiRequest(`/tasks/${id}`, { method: 'DELETE', token: accessToken });
       await loadTasks();
+      window.dispatchEvent(new Event('focuscore:refresh-stats'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить задачу');
     }
   };
 
   return (
-    <section>
-      <h2>Задачи</h2>
-      {error && <p className="error">{error}</p>}
-      <form className="task-form" onSubmit={handleCreate}>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Новая задача" required />
-        <input type="date" value={plannedDay} onChange={(e) => setPlannedDay(e.target.value)} />
-        <label>
-          Приоритет
-          <input type="number" min={1} max={5} value={priority} onChange={(e) => setPriority(Number(e.target.value))} />
-        </label>
-        <button type="submit">Добавить</button>
-      </form>
+    <section className="page">
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">фокус-лист</p>
+          <h2>Простая доска задач</h2>
+          <p className="muted">каждый элемент уходит в Notion и возвращается с синхронизацией.</p>
+        </div>
+        <div className="highlight-pill">
+          <span>Всего</span>
+          <strong>{tasks.length}</strong>
+        </div>
+      </header>
 
-      <div className="filters">
-        <label>
-          Дата
-          <input type="date" value={filterDate} onChange={(e) => setFilterDate(e.target.value)} />
-        </label>
-        <label>
-          Статус
-          <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value as TaskStatus | '')}>
-            <option value="">Все</option>
-            <option value="todo">К выполнению</option>
-            <option value="in_progress">В работе</option>
-            <option value="done">Готово</option>
-          </select>
-        </label>
-        <button type="button" onClick={loadTasks} disabled={loading}>
-          Обновить
-        </button>
+      {error && <p className="error">{error}</p>}
+
+      <div className="task-board">
+        <form className="task-form" onSubmit={handleCreate}>
+          <input
+            className="input"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Название задачи"
+            required
+          />
+          <div className="task-form__row">
+            <label className="input-group">
+              <span>Дата</span>
+              <input type="date" value={plannedDay} onChange={(e) => setPlannedDay(e.target.value)} />
+            </label>
+            <label className="input-group">
+              <span>Приоритет</span>
+              <input type="number" min={1} max={5} value={priority} onChange={(e) => setPriority(Number(e.target.value))} />
+            </label>
+          </div>
+          <button type="submit" className="primary-button">
+            Добавить
+          </button>
+        </form>
+
+        <div className="filters">
+          <label className="input-group">
+            <span>Дата</span>
+            <input type="date" value={filterDate} onChange={(e) => setFilterDate(e.target.value)} />
+          </label>
+          <label className="input-group">
+            <span>Статус</span>
+            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value as TaskStatus | '')}>
+              <option value="">Все</option>
+              <option value="todo">К выполнению</option>
+              <option value="in_progress">В работе</option>
+              <option value="done">Готово</option>
+            </select>
+          </label>
+          <button type="button" className="ghost-button" onClick={loadTasks} disabled={loading}>
+            Обновить
+          </button>
+        </div>
       </div>
 
       {loading ? (
-        <p>Загрузка...</p>
+        <p className="muted">Синхронизируем список…</p>
       ) : (
         <ul className="task-list">
           {tasks.map((task) => (
-            <li key={task.id} className="card">
-              <header>
-                <strong>{task.title}</strong>
-                <span className={`status ${task.status}`}>{task.status}</span>
-              </header>
-              {task.plannedDay && <p>День: {task.plannedDay.slice(0, 10)}</p>}
-              <p>Приоритет: {task.priority}</p>
+            <li key={task.id} className="task-card">
+              <div className="task-card__header">
+                <div>
+                  <p className="task-card__title">{task.title}</p>
+                  <p className="task-card__meta">
+                    приоритет {task.priority} · {task.goal?.title ?? 'без цели'}
+                  </p>
+                </div>
+                <span className={`status-badge status-${task.status}`}>{statusLabels[task.status]}</span>
+              </div>
+              <div className="task-card__body">
+                {task.description && <p className="task-card__description">{task.description}</p>}
+                {task.plannedDay && <p className="task-card__date">{task.plannedDay.slice(0, 10)}</p>}
+              </div>
               <div className="task-actions">
                 {task.status !== 'done' && (
-                  <button type="button" onClick={() => updateStatus(task.id, 'done')}>
+                  <button type="button" className="primary-button" onClick={() => updateStatus(task.id, 'done')}>
                     Завершить
                   </button>
                 )}
                 {task.status === 'todo' && (
-                  <button type="button" onClick={() => updateStatus(task.id, 'in_progress')}>
+                  <button type="button" className="ghost-button" onClick={() => updateStatus(task.id, 'in_progress')}>
                     В работу
                   </button>
                 )}

@@ -34,27 +34,33 @@ export const LoginPage = () => {
 
   return (
     <div className="auth-page">
-      <form className="card" onSubmit={handleSubmit}>
-        <h2>{mode === 'login' ? 'Вход' : 'Регистрация'}</h2>
+      <div className="auth-hero">
+        <p className="eyebrow">focuscore</p>
+        <h1>Управляй энергией, а не хаосом</h1>
+        <p>Ведём задачи в Notion, фиксим помодоро и даём ясную сводку каждого дня.</p>
+      </div>
+      <form className="auth-card" onSubmit={handleSubmit}>
+        <h2>{mode === 'login' ? 'Добро пожаловать' : 'Создать профиль'}</h2>
+        <p className="muted">{mode === 'login' ? 'войдите по email и паролю' : 'выберите почту и ник'}</p>
         {error && <p className="error">{error}</p>}
-        <label>
-          Email
+        <label className="input-group">
+          <span>Email</span>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </label>
-        <label>
-          Пароль
+        <label className="input-group">
+          <span>Пароль</span>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
         </label>
         {mode === 'register' && (
-          <label>
-            Username
+          <label className="input-group">
+            <span>Username</span>
             <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} minLength={3} />
           </label>
         )}
-        <button type="submit" disabled={loading}>
+        <button type="submit" className="primary-button" disabled={loading}>
           {loading ? 'Отправка...' : mode === 'login' ? 'Войти' : 'Создать аккаунт'}
         </button>
-        <p>
+        <p className="muted">
           {mode === 'login' ? 'Нет аккаунта?' : 'Уже есть аккаунт?'}
           <button
             type="button"

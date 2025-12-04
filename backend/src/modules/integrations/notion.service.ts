@@ -109,6 +109,7 @@ type TaskPayload = {
   description?: string | null;
   status: TaskStatus;
   plannedDay?: Date | null;
+  completedAt?: Date | null;
 };
 
 const buildNotionProperties = (payload: TaskPayload) => {
@@ -204,6 +205,7 @@ export const syncNotionTasks = async (userId: string, pageSize = 50): Promise<Sy
           plannedDay: plannedDay ?? null,
           status,
           notionSyncedAt: new Date(),
+          completedAt: status === 'done' ? new Date(page.last_edited_time ?? new Date()) : null,
         };
 
         if (existing) {

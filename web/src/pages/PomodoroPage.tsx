@@ -3,6 +3,11 @@ import { useAuth } from '../hooks/useAuth';
 import { apiRequest } from '../services/api';
 import type { Session } from '../types';
 
+const sessionTypeLabels = {
+  pomodoro: 'Помодоро 25/5',
+  custom: 'Своя длительность',
+};
+
 export const PomodoroPage = () => {
   const { accessToken } = useAuth();
   const [taskId, setTaskId] = useState('');
@@ -40,6 +45,7 @@ export const PomodoroPage = () => {
       setActiveSession(session);
       setTaskId('');
       await loadSessions();
+      window.dispatchEvent(new Event('focuscore:refresh-stats'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось начать сессию');
     }
@@ -56,53 +62,81 @@ export const PomodoroPage = () => {
       setNotes('');
       setActiveSession(null);
       await loadSessions();
+      window.dispatchEvent(new Event('focuscore:refresh-stats'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось завершить сессию');
     }
   };
 
   return (
-    <section>
-      <h2>Помодоро</h2>
-      {error && <p className="error">{error}</p>}
-      <form className="pomodoro-form" onSubmit={handleStart}>
-        <input value={taskId} onChange={(e) => setTaskId(e.target.value)} placeholder="ID задачи (опционально)" />
-        <select value={type} onChange={(e) => setType(e.target.value as 'pomodoro' | 'custom')}>
-          <option value="pomodoro">Помодоро</option>
-          <option value="custom">Своя</option>
-        </select>
-        <button type="submit" disabled={Boolean(activeSession)}>
-          {activeSession ? 'Сессия активна' : 'Начать'}
-        </button>
-      </form>
-
-      {activeSession && (
-        <div className="card">
-          <h3>Текущая сессия</h3>
-          <p>Тип: {activeSession.type}</p>
-          <textarea placeholder="Заметки" value={notes} onChange={(e) => setNotes(e.target.value)} />
-          <div className="task-actions">
-            <button type="button" onClick={() => handleFinish('completed')}>
-              Завершить
-            </button>
-            <button type="button" className="danger" onClick={() => handleFinish('aborted')}>
-              Отменить
-            </button>
-          </div>
+    <section className="page">
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">ритм</p>
+          <h2>Помодоро-сессии</h2>
+          <p className="muted">фиксируем каждый запуск и связываем его с задачами, чтобы лента прогресса жила сама.</p>
         </div>
-      )}
+        <div className="highlight-pill">
+          <span>За день</span>
+          <strong>{sessions.length}</strong>
+        </div>
+      </header>
 
-      <h3>Сегодня</h3>
-      <ul className="session-list">
-        {sessions.map((session) => (
-          <li key={session.id} className="card">
-            <strong>{session.type}</strong>
-            <p>Статус: {session.status}</p>
-            <p>Начало: {new Date(session.startTime).toLocaleTimeString()}</p>
-            {session.endTime && <p>Конец: {new Date(session.endTime).toLocaleTimeString()}</p>}
-          </li>
-        ))}
-      </ul>
+      {error && <p className="error">{error}</p>}
+
+      <div className="pomodoro-grid">
+        <form className="pomodoro-panel" onSubmit={handleStart}>
+          <p className="panel-title">Старт новой сессии</p>
+          <label className="input-group">
+            <span>ID задачи (необязательно)</span>
+            <input value={taskId} onChange={(e) => setTaskId(e.target.value)} placeholder="cuid задачи или оставь пустым" />
+          </label>
+          <label className="input-group">
+            <span>Тип</span>
+            <select value={type} onChange={(e) => setType(e.target.value as 'pomodoro' | 'custom')}>
+              <option value="pomodoro">Помодоро</option>
+              <option value="custom">Своя</option>
+            </select>
+          </label>
+          <button type="submit" className="primary-button" disabled={Boolean(activeSession)}>
+            {activeSession ? 'Сессия активна' : 'Начать'}
+          </button>
+        </form>
+
+        {activeSession && (
+          <div className="pomodoro-panel active">
+            <p className="panel-title">Текущая сессия</p>
+            <p className="muted">{sessionTypeLabels[activeSession.type]}</p>
+            <textarea placeholder="Заметки" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <div className="task-actions">
+              <button type="button" className="primary-button" onClick={() => handleFinish('completed')}>
+                Завершить
+              </button>
+              <button type="button" className="danger" onClick={() => handleFinish('aborted')}>
+                Отменить
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="session-section">
+        <h3>Сегодня</h3>
+        <ul className="session-list">
+          {sessions.map((session) => (
+            <li key={session.id} className="session-card">
+              <div>
+                <p className="session-card__title">{sessionTypeLabels[session.type] ?? session.type}</p>
+                <p className="session-card__meta">
+                  {new Date(session.startTime).toLocaleTimeString()} —{' '}
+                  {session.endTime ? new Date(session.endTime).toLocaleTimeString() : '…'}
+                </p>
+              </div>
+              <span className={`status-badge status-${session.status}`}>{session.status}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 };

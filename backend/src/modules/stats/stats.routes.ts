@@ -28,7 +28,12 @@ statsRouter.get('/daily', async (req, res, next) => {
         where: {
           userId: req.user!.userId,
           status: 'done',
-          plannedDay: { gte: start, lt: end },
+          OR: [
+            { completedAt: { gte: start, lt: end } },
+            {
+              AND: [{ completedAt: null }, { plannedDay: { gte: start, lt: end } }],
+            },
+          ],
         },
       }),
       prisma.session.findMany({
@@ -64,9 +69,14 @@ statsRouter.get('/weekly', async (req, res, next) => {
         where: {
           userId: req.user!.userId,
           status: 'done',
-          plannedDay: { gte: start, lt: end },
+          OR: [
+            { completedAt: { gte: start, lt: end } },
+            {
+              AND: [{ completedAt: null }, { plannedDay: { gte: start, lt: end } }],
+            },
+          ],
         },
-        select: { plannedDay: true },
+        select: { plannedDay: true, completedAt: true },
       }),
       prisma.session.findMany({
         where: {
@@ -85,8 +95,9 @@ statsRouter.get('/weekly', async (req, res, next) => {
     }
 
     tasks.forEach((task) => {
-      if (!task.plannedDay) return;
-      const key = formatISODate(task.plannedDay);
+      const baseDate = task.completedAt ?? task.plannedDay;
+      if (!baseDate) return;
+      const key = formatISODate(baseDate);
       if (result[key]) {
         result[key].tasksCompleted += 1;
       }

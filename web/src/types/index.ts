@@ -24,6 +24,7 @@ export interface Task {
   status: TaskStatus;
   priority: number;
   plannedDay?: string | null;
+  completedAt?: string | null;
   goalId?: string | null;
   notionPageId?: string | null;
   createdAt: string;

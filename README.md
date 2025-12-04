@@ -16,6 +16,7 @@
 - Скрипты: `npm run dev`, `npm run build`, `npm start`.
 - `.env`: скопируйте `backend/.env.example` и задайте `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL`, `PORT`.
 - Prisma: схема описана, сгенерирован клиент и миграция (`prisma/migrations/0001_init`). Примените вручную командой `npx prisma migrate dev --name init` после подключения к PostgreSQL.
+- Новая миграция `0002_add_task_completed_at` добавляет поле `completedAt` (используется для ежедневной статистики). Выполните `npx prisma migrate dev --name add_task_completed_at` или примените SQL из `prisma/migrations/0002_add_task_completed_at/migration.sql`.
 - API: реализованы `/auth` (register/login/refresh), `/goals`, `/tasks` (все операции создают/читают/обновляют задачи в Notion и синхронизируют локальный кэш), `/sessions` (start/finish/daily/weekly), `/stats` (daily/weekly) и `/integrations/notion` (connect/sync).
 - Проверка готовности: `npm run dev` в `backend/` и `curl http://localhost:4000/health`.
 
