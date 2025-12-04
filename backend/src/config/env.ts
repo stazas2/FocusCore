@@ -13,6 +13,7 @@ const envSchema = z.object({
   JWT_REFRESH_TTL: z.string().default('7d'),
   NOTION_TOKEN: z.string().optional(),
   NOTION_DATABASE_ID: z.string().optional(),
+  REDIS_URL: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);

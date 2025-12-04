@@ -21,7 +21,6 @@ export const logActivity = async (
       },
     });
   } catch (error) {
-    // лог не критичен, поэтому просто выводим предупреждение
     console.warn('Activity log failed', error);
   }
 };

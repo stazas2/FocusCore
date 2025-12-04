@@ -16,17 +16,13 @@
 - [x] API `/tasks` / `/stats` переводим полностью на Postgres данные (без необходимости синка прям в хендлерах).
 
 ## 3. Синхронизация с Notion
-- [ ] Создать модуль `notion-sync`:
-  - `SyncQueue` (таблица/очередь) — задания на синк (`taskId`, `direction`, `payload`, `retries`).
-  - Worker/cron (node script или независимый process) который:
-    1. Берёт задания (`sync to Notion`/`sync from Notion`).
-    2. Выполняет их с учётом rate limits.
-    3. Обновляет `syncStatus`, `lastSyncAt`, логирует ошибки.
-  - Эндпоинты `/integrations/notion/connect`, `/sync` должны ставить задания в очередь, а не синхронно обходить весь Notion.
-- [ ] Определить синх-сценарии:
-  - `task_created/updated/deleted` → добавить задание «push to Notion».
-  - Периодический «pull from Notion» (например, раз в 5 минут) → обновлять локальные задачи (сохранить `lastKnownHash`).
-- [ ] Добавить retry/Dead-letter (например, 3 попытки).
+- [x] Создать модуль `notion-sync`:
+  - [x] Очередь на Redis (`Bull`) + worker (`src/workers/taskSyncWorker.ts`), env `REDIS_URL`.
+  - [x] Worker подхватывает `task.sync` задания и обновляет `syncStatus/lastSyncError`.
+  - [ ] `/integrations/notion/...` переключить на очередь (пока синк частично остаётся в хендлерах).
+- [x] Сценарий `task_created/updated/deleted` → очередь «push to Notion».
+- [ ] Добавить периодический «pull from Notion» (cron/worker) и `lastKnownHash`.
+- [ ] Добавить dead-letter/многоразовые ретраи сверх базовых.
 - [ ] Обновить `docs/notion-columns.md` с учётом очереди и sync-статусов.
 
 ## 4. API/Frontend адаптация

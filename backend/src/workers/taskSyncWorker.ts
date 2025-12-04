@@ -1,0 +1,57 @@
+import { Job } from 'bull';
+import { jobQueue } from '../modules/queue/jobQueue';
+import { JobPayload } from '../modules/queue/jobTypes';
+import { prisma } from '../lib/prisma';
+import { createNotionTask, updateNotionTask, deleteNotionTask } from '../modules/integrations/notion.service';
+
+const processJob = async (payload: JobPayload) => {
+  if (payload.type === 'task.sync') {
+    const task = await prisma.task.findUnique({ where: { id: payload.taskId } });
+    if (!task) return;
+
+    try {
+      if (payload.direction === 'push') {
+        if (!task.notionPageId) {
+          const notionPage = await createNotionTask(task.userId, {
+            title: task.title,
+            description: task.description,
+            status: task.status as any,
+            plannedDay: task.plannedDay ?? undefined,
+            completedAt: task.completedAt ?? undefined,
+          });
+          await prisma.task.update({
+            where: { id: task.id },
+            data: {
+              notionPageId: notionPage.id,
+              notionSyncedAt: new Date(),
+              syncStatus: 'idle',
+              lastSyncError: null,
+            },
+          });
+        } else {
+          await updateNotionTask(task.userId, task.notionPageId, {
+            title: task.title,
+            description: task.description,
+            status: task.status as any,
+            plannedDay: task.plannedDay ?? undefined,
+            completedAt: task.completedAt ?? undefined,
+          });
+          await prisma.task.update({
+            where: { id: task.id },
+            data: { syncStatus: 'idle', notionSyncedAt: new Date(), lastSyncError: null },
+          });
+        }
+      } else if (payload.direction === 'pull') {
+        // placeholder for future Notion -> Postgres sync
+      }
+    } catch (error) {
+      await prisma.task.update({
+        where: { id: task.id },
+        data: { syncStatus: 'failed', lastSyncError: error instanceof Error ? error.message : 'Notion sync failed' },
+      });
+      throw error;
+    }
+  }
+};
+
+jobQueue.process(async (job: Job<JobPayload>) => processJob(job.data));
