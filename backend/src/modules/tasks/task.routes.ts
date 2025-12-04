@@ -5,6 +5,13 @@ import { ApiError } from '../../middlewares/errorHandler';
 import { authMiddleware } from '../../middlewares/auth';
 import { getDayRange } from '../../utils/dateRange';
 import { createTaskSchema, taskIdParamSchema, taskQuerySchema, updateTaskSchema } from './task.schemas';
+import {
+  createNotionTask,
+  deleteNotionTask,
+  syncNotionTasks,
+  updateNotionTask,
+  type TaskStatus,
+} from '../integrations/notion.service';
 
 const normalizePlannedDay = (value?: string | null) => {
   if (!value) return null;
@@ -26,16 +33,25 @@ taskRouter.post('/', async (req, res, next) => {
       }
     }
 
+    const plannedDay = normalizePlannedDay(data.plannedDay);
+    const notionPage = await createNotionTask(req.user!.userId, {
+      title: data.title,
+      description: data.description ?? null,
+      status: data.status,
+      plannedDay,
+    });
+
     const task = await prisma.task.create({
       data: {
         title: data.title,
         description: data.description,
         status: data.status,
         priority: data.priority,
-        plannedDay: normalizePlannedDay(data.plannedDay) ?? undefined,
+        plannedDay,
         goalId: data.goalId,
         userId: req.user!.userId,
-        notionPageId: data.notionPageId,
+        notionPageId: notionPage.id,
+        notionSyncedAt: new Date(),
       },
       include: { goal: true },
     });
@@ -48,6 +64,7 @@ taskRouter.post('/', async (req, res, next) => {
 
 taskRouter.get('/', async (req, res, next) => {
   try {
+    await syncNotionTasks(req.user!.userId);
     const query = taskQuerySchema.parse(req.query);
     const where: Prisma.TaskWhereInput = { userId: req.user!.userId };
 
@@ -86,6 +103,10 @@ taskRouter.patch('/:id', async (req, res, next) => {
       throw new ApiError(404, 'Task not found');
     }
 
+    if (!task.notionPageId) {
+      throw new ApiError(400, 'Task is not linked to Notion');
+    }
+
     if (data.goalId) {
       const goal = await prisma.goal.findFirst({ where: { id: data.goalId, userId: req.user!.userId } });
       if (!goal) {
@@ -93,12 +114,26 @@ taskRouter.patch('/:id', async (req, res, next) => {
       }
     }
 
+    const nextPlannedDay = data.plannedDay === undefined ? task.plannedDay : normalizePlannedDay(data.plannedDay);
+    const nextStatus = (data.status ?? task.status) as TaskStatus;
+
+    await updateNotionTask(req.user!.userId, task.notionPageId, {
+      title: data.title ?? task.title,
+      description: data.description ?? task.description,
+      status: nextStatus,
+      plannedDay: nextPlannedDay ?? null,
+    });
+
     const updated = await prisma.task.update({
       where: { id: task.id },
       data: {
-        ...data,
-        plannedDay: data.plannedDay === undefined ? task.plannedDay : normalizePlannedDay(data.plannedDay),
+        title: data.title ?? task.title,
+        description: data.description ?? task.description,
+        status: nextStatus,
+        priority: data.priority ?? task.priority,
+        plannedDay: nextPlannedDay,
         goalId: data.goalId === undefined ? task.goalId : data.goalId,
+        notionSyncedAt: new Date(),
       },
       include: { goal: true },
     });
@@ -117,6 +152,11 @@ taskRouter.delete('/:id', async (req, res, next) => {
       throw new ApiError(404, 'Task not found');
     }
 
+    if (!task.notionPageId) {
+      throw new ApiError(400, 'Task is not linked to Notion');
+    }
+
+    await deleteNotionTask(req.user!.userId, task.notionPageId);
     await prisma.task.delete({ where: { id: task.id } });
     res.status(204).send();
   } catch (error) {

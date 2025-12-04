@@ -7,7 +7,6 @@ export const createTaskSchema = z.object({
   priority: z.number().int().min(1).max(5),
   plannedDay: z.string().date().optional(),
   goalId: z.string().cuid().optional(),
-  notionPageId: z.string().optional(),
 });
 
 export const updateTaskSchema = z.object({
@@ -17,7 +16,6 @@ export const updateTaskSchema = z.object({
   priority: z.number().int().min(1).max(5).optional(),
   plannedDay: z.string().date().nullable().optional(),
   goalId: z.string().cuid().nullable().optional(),
-  notionPageId: z.string().optional(),
 });
 
 export const taskQuerySchema = z.object({
