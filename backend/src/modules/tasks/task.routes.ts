@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { prisma } from '../../lib/prisma';
+import { logActivity } from '../../lib/activityLog';
 import { ApiError } from '../../middlewares/errorHandler';
 import { authMiddleware } from '../../middlewares/auth';
 import { getDayRange } from '../../utils/dateRange';
@@ -34,32 +35,63 @@ taskRouter.post('/', async (req, res, next) => {
     }
 
     const plannedDay = normalizePlannedDay(data.plannedDay);
-    const notionPage = await createNotionTask(req.user!.userId, {
-      title: data.title,
-      description: data.description ?? null,
-      status: data.status,
-      plannedDay,
-    });
+    const completedAt = data.status === 'done' ? new Date() : null;
 
-    const isDone = data.status === 'done';
-
-    const task = await prisma.task.create({
+    const baseTask = await prisma.task.create({
       data: {
         title: data.title,
         description: data.description,
         status: data.status,
         priority: data.priority,
         plannedDay,
-        completedAt: isDone ? new Date() : null,
+        completedAt,
         goalId: data.goalId,
         userId: req.user!.userId,
-        notionPageId: notionPage.id,
-        notionSyncedAt: new Date(),
+        syncStatus: 'pending',
+        lastSyncError: null,
       },
-      include: { goal: true },
     });
 
-    res.status(201).json(task);
+    await logActivity(req.user!.userId, 'task', baseTask.id, 'created', {
+      status: data.status,
+      plannedDay: plannedDay?.toISOString() ?? null,
+    });
+
+    try {
+      const notionPage = await createNotionTask(req.user!.userId, {
+        title: data.title,
+        description: data.description ?? null,
+        status: data.status,
+        plannedDay,
+        completedAt,
+      });
+
+      const syncedTask = await prisma.task.update({
+        where: { id: baseTask.id },
+        data: {
+          notionPageId: notionPage.id,
+          notionSyncedAt: new Date(),
+          syncStatus: 'idle',
+          lastSyncError: null,
+        },
+        include: { goal: true },
+      });
+
+      res.status(201).json(syncedTask);
+    } catch (error) {
+      const failedTask = await prisma.task.update({
+        where: { id: baseTask.id },
+        data: {
+          syncStatus: 'failed',
+          lastSyncError: error instanceof Error ? error.message : 'Notion sync failed',
+        },
+        include: { goal: true },
+      });
+      await logActivity(req.user!.userId, 'task', baseTask.id, 'sync_failed', {
+        reason: failedTask.lastSyncError,
+      });
+      res.status(201).json(failedTask);
+    }
   } catch (error) {
     next(error);
   }
@@ -106,10 +138,6 @@ taskRouter.patch('/:id', async (req, res, next) => {
       throw new ApiError(404, 'Task not found');
     }
 
-    if (!task.notionPageId) {
-      throw new ApiError(400, 'Task is not linked to Notion');
-    }
-
     if (data.goalId) {
       const goal = await prisma.goal.findFirst({ where: { id: data.goalId, userId: req.user!.userId } });
       if (!goal) {
@@ -123,14 +151,7 @@ taskRouter.patch('/:id', async (req, res, next) => {
     const statusFromDone = task.status === 'done' && nextStatus !== 'done';
     const nextCompletedAt = statusToDone ? new Date() : statusFromDone ? null : task.completedAt;
 
-    await updateNotionTask(req.user!.userId, task.notionPageId, {
-      title: data.title ?? task.title,
-      description: data.description ?? task.description,
-      status: nextStatus,
-      plannedDay: nextPlannedDay ?? null,
-    });
-
-    const updated = await prisma.task.update({
+    const updatedTask = await prisma.task.update({
       where: { id: task.id },
       data: {
         title: data.title ?? task.title,
@@ -140,12 +161,48 @@ taskRouter.patch('/:id', async (req, res, next) => {
         plannedDay: nextPlannedDay,
         completedAt: nextCompletedAt,
         goalId: data.goalId === undefined ? task.goalId : data.goalId,
-        notionSyncedAt: new Date(),
+        syncStatus: 'pending',
+        syncVersion: { increment: 1 },
+        lastSyncError: null,
       },
-      include: { goal: true },
     });
 
-    res.json(updated);
+    await logActivity(req.user!.userId, 'task', task.id, 'updated', {
+      status: nextStatus,
+    });
+
+    try {
+      if (updatedTask.notionPageId) {
+        await updateNotionTask(req.user!.userId, updatedTask.notionPageId, {
+          title: updatedTask.title,
+          description: updatedTask.description,
+          status: nextStatus,
+          plannedDay: nextPlannedDay ?? null,
+          completedAt: nextCompletedAt ?? undefined,
+        });
+      }
+      const finalTask = await prisma.task.update({
+        where: { id: task.id },
+        data: {
+          syncStatus: 'idle',
+          notionSyncedAt: new Date(),
+          lastSyncError: null,
+        },
+        include: { goal: true },
+      });
+      res.json(finalTask);
+    } catch (error) {
+      const failedTask = await prisma.task.update({
+        where: { id: task.id },
+        data: {
+          syncStatus: 'failed',
+          lastSyncError: error instanceof Error ? error.message : 'Notion sync failed',
+        },
+        include: { goal: true },
+      });
+      await logActivity(req.user!.userId, 'task', task.id, 'sync_failed', { reason: failedTask.lastSyncError });
+      res.json(failedTask);
+    }
   } catch (error) {
     next(error);
   }
@@ -159,13 +216,25 @@ taskRouter.delete('/:id', async (req, res, next) => {
       throw new ApiError(404, 'Task not found');
     }
 
-    if (!task.notionPageId) {
-      throw new ApiError(400, 'Task is not linked to Notion');
-    }
+    await prisma.task.update({
+      where: { id: task.id },
+      data: { syncStatus: 'pending', lastSyncError: null },
+    });
 
-    await deleteNotionTask(req.user!.userId, task.notionPageId);
-    await prisma.task.delete({ where: { id: task.id } });
-    res.status(204).send();
+    try {
+      if (task.notionPageId) {
+        await deleteNotionTask(req.user!.userId, task.notionPageId);
+      }
+      await prisma.task.delete({ where: { id: task.id } });
+      await logActivity(req.user!.userId, 'task', task.id, 'deleted');
+      res.status(204).send();
+    } catch (error) {
+      await prisma.task.update({
+        where: { id: task.id },
+        data: { syncStatus: 'failed', lastSyncError: error instanceof Error ? error.message : 'Notion sync failed' },
+      });
+      next(new ApiError(502, 'Failed to remove task from Notion'));
+    }
   } catch (error) {
     next(error);
   }

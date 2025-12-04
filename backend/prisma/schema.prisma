@@ -20,6 +20,13 @@ model User {
   pomodoroConfig     PomodoroConfig?
   notionIntegration  NotionIntegration?
   telegramLink       TelegramLink?
+  activityLogs       ActivityLog[]
+}
+
+enum SyncStatus {
+  idle
+  pending
+  failed
 }
 
 model Goal {
@@ -48,9 +55,15 @@ model Task {
   completedAt      DateTime?
   notionPageId     String?   @unique
   notionSyncedAt   DateTime?
+  syncStatus       SyncStatus @default(pending)
+  syncVersion      Int        @default(0)
+  lastSyncError    String?
   createdAt        DateTime  @default(now())
 
   sessions         Session[]
+
+  @@index([userId, status])
+  @@index([userId, completedAt])
 }
 
 model Session {
@@ -92,4 +105,17 @@ model TelegramLink {
   telegramUsername String   @unique
   confirmed        Boolean  @default(false)
   createdAt        DateTime @default(now())
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id])
+  userId     String
+  entityType String
+  entityId   String
+  action     String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
