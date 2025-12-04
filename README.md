@@ -5,7 +5,7 @@
 ## Структура
 
 - `backend/` — Express API v1 (перейдёт на Nest позже).
-- `web/` — будущий React + Vite клиент.
+- `web/` — React + Vite клиент (auth/dashboard/tasks/pomodoro).
 - `bot/` — будущий Telegram-бот.
 - `docs/` — схемы и заметки.
 
@@ -19,10 +19,22 @@
 - API: реализованы `/auth` (register/login/refresh), CRUD для `/goals` и `/tasks` (с фильтрами и связью с Notion ID), `/sessions` (start/finish/daily/weekly) и `/stats` (daily/weekly агрегаты).
 - Проверка готовности: `npm run dev` в `backend/` и `curl http://localhost:4000/health`.
 
+## Web (текущий прогресс)
+
+- Vite + React + TypeScript, роутинг через `react-router-dom`.
+- Контекст авторизации хранит access/refresh токены в LocalStorage, поддерживает login/register/refresh/logout.
+- Страницы:
+  - `/login` — формы входа и регистрации.
+  - `/` — дашборд со статистикой `/stats/daily`.
+  - `/tasks` — фильтруемый список задач, создание, обновление статусов, удаление.
+  - `/pomodoro` — запуск/завершение сессий и обзор дневного лога.
+- ENV: скопируйте `web/.env.example` → `.env` и задайте `VITE_API_URL` (по умолчанию `http://localhost:4000`).
+- Скрипты: `npm run dev`, `npm run build`, `npm run preview` (Node 20+ рекомендуется из-за требований Vite 7).
+
 ## Следующие шаги
 
-1. Настроить реальную базу, прогнать `prisma migrate dev` и проверить основные сценарии (регистрация, CRUD задач, расчёт статистики).
-2. Начать работу над интеграционными сервисами (Notion/Telegram) и веб-клиентом согласно [plan.md](plan.md).
-3. Вести документацию в `docs/` по мере появления новых модулей.
+1. Для backend — подключить боевой Postgres и прогнать `prisma migrate dev`, затем покрыть интеграционными тестами основные сценарии.
+2. Для web — обвязать реальные интеграции (Notion/Telegram) и расширить UI (цели, weekly stats, полноценный помодоро-таймер).
+3. Начать работу над сервисом интеграций/ботом и вести документацию в `docs/`.
 
 Все изменения фиксируйте небольшими коммитами и сверяйтесь с планом.
