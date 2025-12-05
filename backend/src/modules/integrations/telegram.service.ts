@@ -92,6 +92,18 @@ export const confirmTelegramLink = async ({ linkCode, telegramId, telegramUserna
   };
 };
 
+export const resolveBotToken = async (telegramId: string) => {
+  const link = await prisma.telegramLink.findFirst({
+    where: { telegramId },
+  });
+
+  if (!link || !link.confirmed || !link.botAccessToken) {
+    throw new ApiError(404, 'Telegram account is not linked');
+  }
+
+  return { userId: link.userId, botAccessToken: link.botAccessToken };
+};
+
 type TaskLike = {
   id: string;
   title: string;

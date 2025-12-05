@@ -1,4 +1,5 @@
 import { Client } from '@notionhq/client';
+import crypto from 'crypto';
 import fetch from 'node-fetch';
 import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../middlewares/errorHandler';
@@ -53,6 +54,23 @@ const extractPlannedDay = (properties: Record<string, any>): Date | null => {
   const dateProp = properties.PlannedDay ?? properties.Date ?? properties.Deadline;
   const value = dateProp?.date?.start;
   return value ? new Date(value) : null;
+};
+
+const computeNotionHash = (input: {
+  title: string;
+  description?: string | null;
+  plannedDay?: Date | null;
+  status: TaskStatus;
+}) => {
+  const hash = crypto.createHash('sha1');
+  hash.update(input.title ?? '');
+  hash.update('::');
+  hash.update(input.description ?? '');
+  hash.update('::');
+  hash.update(input.plannedDay ? input.plannedDay.toISOString() : '');
+  hash.update('::');
+  hash.update(input.status);
+  return hash.digest('hex');
 };
 
 const notionApiRequest = async <T>(
@@ -151,7 +169,13 @@ const buildNotionProperties = (payload: TaskPayload) => {
   return properties;
 };
 
-type SyncResult = { created: number; updated: number; total: number };
+type SyncOptions = {
+  pageSize?: number;
+  cursor?: string;
+  fullScan?: boolean;
+};
+
+type SyncResult = { created: number; updated: number; skipped: number; total: number };
 
 export const createNotionTask = async (userId: string, payload: TaskPayload) => {
   const { notion, integration } = await getIntegrationContext(userId);
@@ -178,19 +202,39 @@ export const deleteNotionTask = async (userId: string, notionPageId: string) => 
   });
 };
 
-export const syncNotionTasks = async (userId: string, pageSize = 50): Promise<SyncResult> => {
+export const syncNotionTasks = async (
+  userId: string,
+  optionsOrPageSize?: number | SyncOptions,
+): Promise<SyncResult> => {
+  const options: SyncOptions =
+    typeof optionsOrPageSize === 'number' ? { pageSize: optionsOrPageSize } : optionsOrPageSize ?? {};
+  const pageSize = options.pageSize ?? 50;
+
   const { integration } = await getIntegrationContext(userId);
   let hasMore = true;
-  let cursor: string | undefined;
+  let cursor: string | undefined = options.cursor ?? integration.lastCursor ?? undefined;
   let created = 0;
   let updated = 0;
+  let skipped = 0;
   let total = 0;
 
+  const initialSyncAt = options.fullScan ? null : integration.lastSyncAt;
+
   while (hasMore) {
-    const response = await notionApiRequest<any>(integration.notionToken, `databases/${integration.databaseId}/query`, {
+    const body: Record<string, unknown> = {
       start_cursor: cursor,
       page_size: pageSize,
-    });
+    };
+
+    if (initialSyncAt) {
+      const since = new Date(initialSyncAt.getTime() - 60 * 1000); // небольшое окно для безопасности
+      body.filter = {
+        timestamp: 'last_edited_time',
+        last_edited_time: { on_or_after: since.toISOString() },
+      };
+    }
+
+    const response = await notionApiRequest<any>(integration.notionToken, `databases/${integration.databaseId}/query`, body);
     total += response.results.length;
 
     await Promise.all(
@@ -201,6 +245,8 @@ export const syncNotionTasks = async (userId: string, pageSize = 50): Promise<Sy
         const description = extractDescription(properties);
         const plannedDay = extractPlannedDay(properties);
         const status = normalizeStatus(properties.Status?.select?.name);
+        const lastEdited = page.last_edited_time ? new Date(page.last_edited_time) : new Date();
+        const hash = computeNotionHash({ title, description, plannedDay, status });
 
         const existing = await prisma.task.findUnique({ where: { notionPageId } });
         const baseData = {
@@ -209,15 +255,28 @@ export const syncNotionTasks = async (userId: string, pageSize = 50): Promise<Sy
           plannedDay: plannedDay ?? null,
           status,
           notionSyncedAt: new Date(),
+          notionLastHash: hash,
+          notionLastEditedAt: lastEdited,
           completedAt: status === 'done' ? new Date(page.last_edited_time ?? new Date()) : null,
         };
 
         if (existing) {
-          await prisma.task.update({
-            where: { id: existing.id },
-            data: baseData,
-          });
-          updated += 1;
+          if (existing.notionLastHash === hash) {
+            await prisma.task.update({
+              where: { id: existing.id },
+              data: {
+                notionSyncedAt: baseData.notionSyncedAt,
+                notionLastEditedAt: baseData.notionLastEditedAt,
+              },
+            });
+            skipped += 1;
+          } else {
+            await prisma.task.update({
+              where: { id: existing.id },
+              data: baseData,
+            });
+            updated += 1;
+          }
         } else {
           await prisma.task.create({
             data: {
@@ -238,8 +297,8 @@ export const syncNotionTasks = async (userId: string, pageSize = 50): Promise<Sy
 
   await prisma.notionIntegration.update({
     where: { userId },
-    data: { lastSyncAt: new Date() },
+    data: { lastSyncAt: new Date(), lastCursor: cursor ?? null },
   });
 
-  return { created, updated, total };
+  return { created, updated, skipped, total };
 };

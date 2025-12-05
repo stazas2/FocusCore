@@ -11,8 +11,14 @@ import {
   getTelegramStatus,
   requestTelegramLinkCode,
   unlinkTelegram,
+  resolveBotToken,
 } from './telegram.service';
-import { telegramCompleteCommandSchema, telegramConfirmSchema, telegramTodayCommandSchema } from './telegram.schemas';
+import {
+  telegramCompleteCommandSchema,
+  telegramConfirmSchema,
+  telegramTodayCommandSchema,
+  telegramResolveSchema,
+} from './telegram.schemas';
 
 export const telegramRouter = Router();
 
@@ -55,6 +61,16 @@ telegramRouter.post('/confirm', botSecretMiddleware, async (req, res, next) => {
   try {
     const data = telegramConfirmSchema.parse(req.body);
     const result = await confirmTelegramLink(data);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+telegramRouter.post('/resolve', botSecretMiddleware, async (req, res, next) => {
+  try {
+    const data = telegramResolveSchema.parse(req.body);
+    const result = await resolveBotToken(data.telegramId);
     res.json(result);
   } catch (error) {
     next(error);

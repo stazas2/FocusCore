@@ -22,7 +22,7 @@ Telegram API <-> bot/ (Telegraf/Grammy) <-> backend REST (auth, tasks, sessions)
    - `POST /integrations/telegram/unlink` — отвязать пользователя.
 3. **Очереди**:
    - `notification.telegram` — создаём job при событиях (`task.created`, `task.completed`, дневной дайджест).
-   - Worker в `backend/src/workers/telegramNotifier.ts` тянет job, делает POST в бот (`BOT_WEBHOOK_URL/notify`) или пишет напрямую в Redis pub/sub (если бот слушает).
+   - Worker `taskSyncWorker` (общий воркер) обрабатывает job, делает POST в бот (`/notify`) с `x-bot-secret`.
 4. **Bot service**:
    - Команды `/start <code>`, `/today`, `/focus`, `/complete <id>`.
    - Хранит `BOT_API_TOKEN` (чтобы backend доверял запросам бота).
@@ -45,8 +45,13 @@ Telegram API <-> bot/ (Telegraf/Grammy) <-> backend REST (auth, tasks, sessions)
 
 ### Pull команды
 1. Пользователь пишет `/today`.
-2. Бот достаёт `botAccessToken` (или хранит refresh flow), делает `GET /tasks?date=today` от имени пользователя.
+2. Бот достаёт `botAccessToken` через `POST /integrations/telegram/resolve` (если после рестарта токен не в кэше) и делает `GET /tasks?date=today` от имени пользователя.
 3. Форматирует ответ и отправляет в чат.
+
+### Хранение токенов
+- Таблица `TelegramLink` содержит `telegramId` и `botAccessToken`.
+- Бот кэширует токен в памяти, но при отсутствии обращается к `POST /integrations/telegram/resolve` с `x-bot-secret`.
+- После отправки уведомления через `/notify` бот обновляет кэш и фиксирует `lastPingAt`, поэтому даже после рестарта пользователю не нужно повторно вводить код.
 
 ## Планы реализации
 1. **База / Prisma**:
@@ -57,10 +62,10 @@ Telegram API <-> bot/ (Telegraf/Grammy) <-> backend REST (auth, tasks, sessions)
    - Service `telegram.service.ts` с логикой link/confirm/unlink + отправка job в очередь.
    - Worker `telegramNotifier`.
 3. **Bot**:
-   - Новый пакет `bot/` (Node 20, TypeScript, `grammy` + `axios`).
-   - Хранить `.env` (`BOT_TOKEN`, `BACKEND_URL`, `BOT_SHARED_SECRET`).
-   - Реализовать команды `/start`, `/today`, `/complete`, `/focus`.
-   - HTTP endpoint `/notify` (express/fastify) → бот отправляет сообщение в соответствующий чат.
+   - Пакет `bot/` (Node 20, TypeScript, `grammy` + `node-fetch`).
+   - `.env`: `BOT_TOKEN`, `BACKEND_URL`, `BOT_SECRET`, `BOT_PORT`.
+   - Реализованы команды `/start`, `/today`, `/complete` (поддерживает номера задач).
+   - HTTP endpoint `/notify` → бот отправляет сообщение в чат и обновляет локальный кэш токенов.
 4. **Frontend**:
    - В профиле: показать статус интеграции, кнопку «Сгенерировать код», таймер валидности, инструкции.
 5. **Документация**:

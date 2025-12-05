@@ -106,6 +106,8 @@
 | completedAt | DateTime | Время завершения | NULLABLE |
 | notionPageId | String | ID страницы в Notion | UNIQUE, NULLABLE |
 | notionSyncedAt | DateTime | Время последней синхронизации с Notion | NULLABLE |
+| notionLastHash | String | Хеш страницы (для пропуска неизменённых записей) | NULLABLE |
+| notionLastEditedAt | DateTime | Последнее значение `last_edited_time` из Notion | NULLABLE |
 | createdAt | DateTime | Время создания | DEFAULT now() |
 
 **Связи**:
@@ -170,6 +172,7 @@
 | notionToken | String | OAuth токен Notion | NOT NULL |
 | databaseId | String | ID базы данных Notion | NOT NULL |
 | lastSyncAt | DateTime | Время последней синхронизации | NULLABLE |
+| lastCursor | String | Сохранённый `next_cursor` для продолжения pull | NULLABLE |
 
 **Связи**:
 - One-to-One: User
@@ -208,6 +211,9 @@
 
 ### 0004_telegram_link_fields
 Добавление полей в `TelegramLink` для полноценной интеграции бота: `telegramId`, `linkCode`, `botAccessToken`, `lastPingAt`, возможность повторной привязки по коду.
+
+### 0005_notion_hash_fields
+Добавление `notionLastHash`/`notionLastEditedAt` в `Task` и `lastCursor` в `NotionIntegration` для оптимизации pull-синхронизации и избежания лишних обновлений.
 
 ## Планируемые изменения
 

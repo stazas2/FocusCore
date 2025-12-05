@@ -3,7 +3,7 @@ import fetch from 'node-fetch';
 import { jobQueue } from '../modules/queue/jobQueue';
 import { JobPayload, TelegramNotificationJob } from '../modules/queue/jobTypes';
 import { prisma } from '../lib/prisma';
-import { createNotionTask, updateNotionTask, deleteNotionTask } from '../modules/integrations/notion.service';
+import { createNotionTask, updateNotionTask, deleteNotionTask, syncNotionTasks } from '../modules/integrations/notion.service';
 import { env } from '../config/env';
 
 const notifyTelegram = async (payload: TelegramNotificationJob) => {
@@ -101,6 +101,13 @@ const processJob = async (payload: JobPayload) => {
       await notifyTelegram(payload);
     } catch (error) {
       console.error('[telegram.notification] failed', payload.userId, error);
+      throw error;
+    }
+  } else if (payload.type === 'notion.pull') {
+    try {
+      await syncNotionTasks(payload.userId, payload.options);
+    } catch (error) {
+      console.error('[notion.pull] failed', payload.userId, error);
       throw error;
     }
   }

@@ -15,3 +15,7 @@ export const telegramCompleteCommandSchema = z.object({
   botAccessToken: z.string().min(1),
   taskId: z.string().min(1),
 });
+
+export const telegramResolveSchema = z.object({
+  telegramId: z.string().min(1),
+});

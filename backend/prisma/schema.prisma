@@ -55,6 +55,8 @@ model Task {
   completedAt      DateTime?
   notionPageId     String?   @unique
   notionSyncedAt   DateTime?
+  notionLastHash   String?
+  notionLastEditedAt DateTime?
   syncStatus       SyncStatus @default(pending)
   syncVersion      Int        @default(0)
   lastSyncError    String?
@@ -96,6 +98,7 @@ model NotionIntegration {
   notionToken String
   databaseId  String
   lastSyncAt  DateTime?
+  lastCursor  String?
 }
 
 model TelegramLink {

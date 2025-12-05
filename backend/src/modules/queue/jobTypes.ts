@@ -20,4 +20,13 @@ export type TelegramNotificationJob = {
   payload: Record<string, unknown>;
 };
 
-export type JobPayload = TaskSyncJob | TaskDeleteJob | TelegramNotificationJob;
+export type NotionPullJob = {
+  type: 'notion.pull';
+  userId: string;
+  options?: {
+    pageSize?: number;
+    fullScan?: boolean;
+  };
+};
+
+export type JobPayload = TaskSyncJob | TaskDeleteJob | TelegramNotificationJob | NotionPullJob;

@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { authMiddleware } from '../../middlewares/auth';
 import { ApiError } from '../../middlewares/errorHandler';
 import { prisma } from '../../lib/prisma';
-import { connectNotion, syncNotionTasks } from './notion.service';
-import { enqueueFullNotionSync } from './notionSyncQueue';
+import { connectNotion } from './notion.service';
+import { enqueueFullNotionSync, enqueueNotionPullJob } from './notionSyncQueue';
 import { notionConnectSchema, notionSyncSchema } from './notion.schemas';
 
 export const notionRouter = Router();
@@ -29,8 +29,8 @@ notionRouter.post('/sync', async (req, res, next) => {
       return res.json({ status: 'queued' });
     }
 
-    const result = await syncNotionTasks(req.user!.userId, pageSize);
-    res.json(result);
+    await enqueueNotionPullJob(req.user!.userId, { pageSize, fullScan: true });
+    res.json({ status: 'queued' });
   } catch (error) {
     if (error instanceof ApiError) {
       return next(error);

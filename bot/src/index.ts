@@ -56,6 +56,14 @@ const bot = new Bot(BOT_TOKEN);
 
 type CommandContext = Context & { match?: string };
 
+const fetchTokenForUser = async (telegramId: number) => {
+  const result = await callBackend<{ userId: string; botAccessToken: string }>('/integrations/telegram/resolve', {
+    telegramId: telegramId.toString(),
+  });
+  rememberToken(telegramId, result.botAccessToken);
+  return result.botAccessToken;
+};
+
 const ensureLinked = async (ctx: CommandContext) => {
   const userId = ctx.from?.id;
   if (!userId) {
@@ -63,10 +71,17 @@ const ensureLinked = async (ctx: CommandContext) => {
     return null;
   }
 
-  const token = accessTokens.get(userId);
+  let token = accessTokens.get(userId);
   if (!token) {
-    await ctx.reply('Сначала подключи аккаунт: в вебе сгенерируй код, затем отправь `/start <код>`.');
-    return null;
+    try {
+      token = await fetchTokenForUser(userId);
+    } catch (error) {
+      await ctx.reply(
+        'Сначала подключи аккаунт: в вебе сгенерируй код, затем отправь `/start <код>`.',
+        { parse_mode: 'MarkdownV2' },
+      );
+      return null;
+    }
   }
   return token;
 };

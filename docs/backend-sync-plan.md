@@ -19,9 +19,9 @@
 - [x] Создать модуль `notion-sync`:
   - [x] Очередь на Redis (`Bull`) + worker (`src/workers/taskSyncWorker.ts`), env `REDIS_URL`.
   - [x] Worker подхватывает `task.sync` задания и обновляет `syncStatus/lastSyncError`.
-  - [ ] `/integrations/notion/...` переключить на очередь (пока синк частично остаётся в хендлерах).
+  - [x] `/integrations/notion/...` переключить на очередь (ручной `sync` теперь ставит `notion.pull` job).
 - [x] Сценарий `task_created/updated/deleted` → очередь «push to Notion».
-- [ ] Добавить периодический «pull from Notion» (cron/worker) и `lastKnownHash`.
+- [x] Добавить периодический «pull from Notion» (cron/worker) и `lastKnownHash` (поля `notionLastHash`, фильтр по `last_edited_time`).
 - [ ] Добавить dead-letter/многоразовые ретраи сверх базовых.
 - [ ] Обновить `docs/notion-columns.md` с учётом очереди и sync-статусов.
 
@@ -52,7 +52,8 @@
 - [x] Добавить эндпоинты `POST /integrations/telegram/{link,confirm,unlink,status}`.
 - [x] Очередь `notification.telegram` + worker, который шлёт события в бот.
 - [x] Инициализировать `bot/` сервис (Telegraf/Grammy), реализовать команды `/start`, `/today`, `/complete`.
-- [x] UI-профиль: кнопка «Подключить Telegram», отображение статуса.
+- [x] UI-профиль: кнопка «Подключить Telegram`, отображение статуса и генерация кода.
+- [x] Хранить соответствие `telegramId -> botAccessToken` вне памяти бота (бот тянет токен из API при необходимости).
 
 **Примечания**:
 - Основной API должен оставаться отзывчивым, поэтому любые длительные операции (Notion fetch) нужно выносить в фон.
