@@ -4,4 +4,11 @@ export type TaskSyncJob = {
   direction: 'push' | 'pull';
 };
 
-export type JobPayload = TaskSyncJob;
+export type TaskDeleteJob = {
+  type: 'task.delete';
+  userId: string;
+  notionPageId: string;
+  taskId?: string;
+};
+
+export type JobPayload = TaskSyncJob | TaskDeleteJob;

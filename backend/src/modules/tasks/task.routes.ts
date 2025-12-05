@@ -6,8 +6,8 @@ import { ApiError } from '../../middlewares/errorHandler';
 import { authMiddleware } from '../../middlewares/auth';
 import { getDayRange } from '../../utils/dateRange';
 import { createTaskSchema, taskIdParamSchema, taskQuerySchema, updateTaskSchema } from './task.schemas';
-import { deleteNotionTask, syncNotionTasks, type TaskStatus } from '../integrations/notion.service';
-import { enqueueTaskSync } from '../queue/jobProducer';
+import { syncNotionTasks, type TaskStatus } from '../integrations/notion.service';
+import { enqueueTaskDelete, enqueueTaskSync } from '../queue/jobProducer';
 
 const normalizePlannedDay = (value?: string | null) => {
   if (!value) return null;
@@ -166,8 +166,9 @@ taskRouter.delete('/:id', async (req, res, next) => {
     });
 
     if (task.notionPageId) {
-      await deleteNotionTask(req.user!.userId, task.notionPageId);
+      await enqueueTaskDelete(req.user!.userId, task.notionPageId, task.id);
     }
+
     await prisma.task.delete({ where: { id: task.id } });
     await logActivity(req.user!.userId, 'task', task.id, 'deleted');
     res.status(204).send();

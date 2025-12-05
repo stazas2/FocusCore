@@ -94,11 +94,14 @@ export const TasksPage = () => {
 
   const deleteTask = async (id: string) => {
     if (!accessToken) return;
+    setError(null);
+    const previousTasks = tasks;
+    setTasks((current) => current.filter((task) => task.id !== id));
     try {
       await apiRequest(`/tasks/${id}`, { method: 'DELETE', token: accessToken });
-      await loadTasks();
       window.dispatchEvent(new Event('focuscore:refresh-stats'));
     } catch (err) {
+      setTasks(previousTasks);
       setError(err instanceof Error ? err.message : 'Не удалось удалить задачу');
     }
   };

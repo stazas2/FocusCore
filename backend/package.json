@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "worker": "ts-node-dev --transpile-only src/workers/taskSyncWorker.ts",
+    "pull-sync": "ts-node-dev --transpile-only src/workers/notionPullWorker.ts",
     "lint": "echo \"Add lint command\""
   },
   "keywords": [],

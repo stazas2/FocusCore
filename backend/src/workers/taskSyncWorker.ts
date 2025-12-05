@@ -47,8 +47,19 @@ const processJob = async (payload: JobPayload) => {
     } catch (error) {
       await prisma.task.update({
         where: { id: task.id },
-        data: { syncStatus: 'failed', lastSyncError: error instanceof Error ? error.message : 'Notion sync failed' },
+        data: {
+          syncStatus: 'failed',
+          lastSyncError: error instanceof Error ? error.message : 'Notion sync failed',
+        },
       });
+      throw error;
+    }
+  } else if (payload.type === 'task.delete') {
+    if (!payload.notionPageId) return;
+    try {
+      await deleteNotionTask(payload.userId, payload.notionPageId);
+    } catch (error) {
+      console.error('[task.delete] failed', payload.taskId ?? payload.notionPageId, error);
       throw error;
     }
   }
