@@ -3,6 +3,7 @@ import fetch from 'node-fetch';
 import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../middlewares/errorHandler';
 import { env } from '../../config/env';
+import { enqueueTaskSync } from '../queue/jobProducer';
 
 export type TaskStatus = 'todo' | 'in_progress' | 'done';
 
@@ -83,6 +84,9 @@ export const connectNotion = async (userId: string, notionToken: string, databas
     update: { notionToken, databaseId },
     create: { userId, notionToken, databaseId },
   });
+
+  const tasks = await prisma.task.findMany({ where: { userId } });
+  await Promise.all(tasks.map((task) => enqueueTaskSync(task.id, 'push')));
 };
 
 const getIntegrationContext = async (userId: string) => {

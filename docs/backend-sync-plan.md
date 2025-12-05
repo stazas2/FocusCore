@@ -26,13 +26,13 @@
 - [ ] Обновить `docs/notion-columns.md` с учётом очереди и sync-статусов.
 
 ## 4. API/Frontend адаптация
-- [ ] `/tasks`:
-  - CRUD всегда работает с Postgres.
-  - В ответах включаем `syncStatus`, `lastSyncAt`, флаг `pendingSync`.
-  - Фронт показывает маркеры (например, «синхронизация идёт»).
-- [ ] `/stats` и `/dashboard` опираются только на локальные поля (используя `completedAt`, `plannedDay` и т.д.).
-- [ ] UI: добавить панель интеграций (показывать статус Notion, ошибку, кнопку «повторить синк»).
-- [ ] Добавить уведомления на фронте, если sync error (по данным API).
+- [x] `/tasks`:
+  - [x] CRUD всегда работает с Postgres.
+  - [x] В ответах включены `syncStatus`, `lastSyncAt`, `lastSyncError` и фронт показывает бейдж.
+  - [ ] Добавить фоновую иконку/notification при failed.
+- [x] `/stats` и `/dashboard` опираются только на локальные поля (`completedAt`, `plannedDay`).
+- [x] UI: добавлена карточка статуса интеграции на дашборде + сбор статуса через `/integrations/notion/status`.
+- [ ] Добавить уведомления/видимые алерты при `syncStatus=failed` (сейчас только бейдж).
 
 ## 5. Документация и портфолио
 - [ ] Обновить README (backend) с описанием архитектуры (Postgres ↔ Worker ↔ Notion).

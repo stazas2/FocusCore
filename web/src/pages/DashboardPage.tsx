@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { apiRequest } from '../services/api';
-import type { DailyStats } from '../types';
+import type { DailyStats, IntegrationStatus } from '../types';
 
 const inspiration = [
   { title: 'Энергия', description: 'коротко оценивай своё состояние перед стартом' },
@@ -12,6 +12,7 @@ const inspiration = [
 export const DashboardPage = () => {
   const { accessToken } = useAuth();
   const [stats, setStats] = useState<DailyStats | null>(null);
+  const [integrationStatus, setIntegrationStatus] = useState<IntegrationStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,8 +30,19 @@ export const DashboardPage = () => {
     }
   };
 
+  const fetchIntegrationStatus = async () => {
+    if (!accessToken) return;
+    try {
+      const status = await apiRequest<IntegrationStatus>('/integrations/notion/status', { token: accessToken });
+      setIntegrationStatus(status);
+    } catch (err) {
+      // не критично, можно молча игнорировать или показать muted
+    }
+  };
+
   useEffect(() => {
     fetchStats();
+    fetchIntegrationStatus();
   }, [accessToken]);
 
   useEffect(() => {
@@ -79,6 +91,17 @@ export const DashboardPage = () => {
       )}
 
       <div className="guides-grid">
+        <article className="guide-card">
+          <p className="guide-title">Notion интеграция</p>
+          <p className="guide-description">
+            {integrationStatus?.connected ? 'Подключено' : 'Нет связи'} · Последний синк:
+            {' '}
+            {integrationStatus?.lastSyncAt ? new Date(integrationStatus.lastSyncAt).toLocaleString() : '—'}
+          </p>
+          <p className="guide-description">
+            Pending: {integrationStatus?.totals?.pending ?? 0} · Failed: {integrationStatus?.totals?.failed ?? 0}
+          </p>
+        </article>
         {inspiration.map((item) => (
           <article key={item.title} className="guide-card">
             <p className="guide-title">{item.title}</p>

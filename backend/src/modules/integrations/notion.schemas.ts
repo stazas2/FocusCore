@@ -7,4 +7,5 @@ export const notionConnectSchema = z.object({
 
 export const notionSyncSchema = z.object({
   pageSize: z.number().int().min(1).max(100).optional(),
+  mode: z.enum(['push', 'pull']).optional(),
 });

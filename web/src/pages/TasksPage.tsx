@@ -16,6 +16,12 @@ const statusLabels: Record<TaskStatus, string> = {
   done: 'готово',
 };
 
+const syncLabels = {
+  idle: 'синхронизировано',
+  pending: 'в очереди',
+  failed: 'ошибка синка',
+};
+
 export const TasksPage = () => {
   const { accessToken } = useAuth();
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -175,6 +181,10 @@ export const TasksPage = () => {
               <div className="task-card__body">
                 {task.description && <p className="task-card__description">{task.description}</p>}
                 {task.plannedDay && <p className="task-card__date">{task.plannedDay.slice(0, 10)}</p>}
+                <p className={`sync-badge sync-${task.syncStatus}`}>
+                  {syncLabels[task.syncStatus]}
+                  {task.syncStatus === 'failed' && task.lastSyncError ? ` · ${task.lastSyncError}` : ''}
+                </p>
               </div>
               <div className="task-actions">
                 {task.status !== 'done' && (

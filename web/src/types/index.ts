@@ -17,6 +17,8 @@ export interface Goal {
   createdAt: string;
 }
 
+export type SyncStatus = 'idle' | 'pending' | 'failed';
+
 export interface Task {
   id: string;
   title: string;
@@ -28,6 +30,9 @@ export interface Task {
   goalId?: string | null;
   notionPageId?: string | null;
   createdAt: string;
+  syncStatus: SyncStatus;
+  notionSyncedAt?: string | null;
+  lastSyncError?: string | null;
   goal?: Goal | null;
 }
 
@@ -54,4 +59,10 @@ export interface WeeklyStatsResponse {
   start: string;
   end: string;
   days: WeeklyStatsDay[];
+}
+
+export interface IntegrationStatus {
+  connected: boolean;
+  lastSyncAt: string | null;
+  totals: Record<SyncStatus, number>;
 }
