@@ -18,7 +18,16 @@ if (!BOT_SECRET) {
   throw new Error('BOT_SECRET is not defined');
 }
 
+type TaskSummary = {
+  id: string;
+  title: string;
+  status: string;
+  priority: number;
+  plannedDay: string | null;
+};
+
 const accessTokens = new Map<number, string>();
+const lastTaskLists = new Map<number, TaskSummary[]>();
 
 const rememberToken = (telegramId: number, token: string) => {
   accessTokens.set(telegramId, token);
@@ -98,19 +107,20 @@ bot.command('today', async (ctx) => {
   if (!token) return;
 
   try {
-    const data = await callBackend<{ tasks: Array<{ id: string; title: string; status: string; priority: number; plannedDay: string | null }> }>(
-      '/integrations/telegram/commands/today',
-      { botAccessToken: token },
-    );
+    const data = await callBackend<{ tasks: TaskSummary[] }>('/integrations/telegram/commands/today', { botAccessToken: token });
 
     if (!data.tasks.length) {
       await ctx.reply('На сегодня нет запланированных задач.');
       return;
     }
 
+    if (ctx.from?.id) {
+      lastTaskLists.set(ctx.from.id, data.tasks);
+    }
+
     const lines = data.tasks.map((task, index) => {
       const statusEmoji = task.status === 'done' ? '✅' : task.status === 'in_progress' ? '🟡' : '⬜️';
-      return `${index + 1}. ${statusEmoji} [${task.priority}] ${task.title} (${task.id})`;
+      return `${index + 1}. ${statusEmoji} [${task.priority}] ${task.title}`;
     });
 
     await ctx.reply(`Задачи на сегодня:\n${lines.join('\n')}`);
@@ -123,10 +133,23 @@ bot.command('complete', async (ctx) => {
   const token = await ensureLinked(ctx);
   if (!token) return;
 
-  const taskId = ctx.match?.trim();
-  if (!taskId) {
-    await ctx.reply('Укажи ID задачи: `/complete <taskId>`.', { parse_mode: 'MarkdownV2' });
+  const argument = ctx.match?.trim();
+  if (!argument) {
+    await ctx.reply('Укажи номер или ID задачи: `/complete 2` либо `/complete <taskId>`.', { parse_mode: 'MarkdownV2' });
     return;
+  }
+
+  let taskId = argument;
+  const numeric = Number(argument);
+  if (!Number.isNaN(numeric) && Number.isInteger(numeric) && numeric > 0) {
+    const userId = ctx.from?.id;
+    const list = userId ? lastTaskLists.get(userId) : undefined;
+    const task = list?.[numeric - 1];
+    if (!task) {
+      await ctx.reply('Не нашёл задачу по такому номеру. Обнови список через /today.');
+      return;
+    }
+    taskId = task.id;
   }
 
   try {
@@ -194,6 +217,7 @@ app.post('/notify', async (req, res) => {
 
   const chatId = Number(telegramId);
   rememberToken(chatId, botAccessToken);
+  lastTaskLists.delete(chatId);
 
   try {
     await bot.api.sendMessage(chatId, formatNotification(template, payload ?? {}));

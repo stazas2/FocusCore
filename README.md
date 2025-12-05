@@ -9,6 +9,12 @@
 - `bot/` — будущий Telegram-бот.
 - `docs/` — схемы и заметки.
 
+## Документация
+- [`docs/architecture.md`](docs/architecture.md) — общая схема (компоненты, последовательности, SQL-примеры, инструкции по запуску worker/bot).
+- [`docs/database-schema.md`](docs/database-schema.md) — описание сущностей БД и примерные запросы.
+- [`docs/backend-sync-plan.md`](docs/backend-sync-plan.md) — чек-листы по этапам.
+- [`docs/telegram-integration.md`](docs/telegram-integration.md) — подробности по боту и очереди уведомлений.
+
 ## Backend (текущий прогресс)
 
 - Express 5 + TypeScript + Prisma 5 поверх PostgreSQL. Postgres — основной источник данных, Notion служит интеграцией/зеркалом.

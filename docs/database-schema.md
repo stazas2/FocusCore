@@ -261,3 +261,27 @@ SELECT * FROM "Task"
 WHERE "notionPageId" IS NOT NULL
   AND ("notionSyncedAt" IS NULL OR "notionSyncedAt" < "updatedAt");
 ```
+
+### Последние события ActivityLog
+```sql
+SELECT "entityType", "action", "metadata", "createdAt"
+FROM "ActivityLog"
+WHERE "userId" = $1
+ORDER BY "createdAt" DESC
+LIMIT 20;
+```
+
+### Статус интеграции Telegram
+```sql
+SELECT "telegramUsername", "confirmed", "lastPingAt"
+FROM "TelegramLink"
+WHERE "userId" = $1;
+```
+
+### Очередь задач, ожидающих синхронизацию
+```sql
+SELECT "id", "title", "status", "syncStatus", "lastSyncError"
+FROM "Task"
+WHERE "syncStatus" != 'idle'
+ORDER BY "updatedAt" DESC;
+```
