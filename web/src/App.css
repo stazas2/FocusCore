@@ -556,6 +556,42 @@ textarea {
   box-shadow: 0 30px 60px rgba(15, 23, 42, 0.1);
 }
 
+.notification-stack {
+  position: fixed;
+  top: 1.5rem;
+  right: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  z-index: 999;
+}
+
+.notification {
+  min-width: 220px;
+  padding: 0.9rem 1.2rem;
+  border-radius: 14px;
+  border: none;
+  font-weight: 600;
+  box-shadow: 0 15px 35px rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+  text-align: left;
+}
+
+.notification-success {
+  background: linear-gradient(135deg, #4ade80, #22c55e);
+  color: #052e16;
+}
+
+.notification-error {
+  background: linear-gradient(135deg, #f87171, #ef4444);
+  color: #fff;
+}
+
+.notification-info {
+  background: linear-gradient(135deg, #bfdbfe, #60a5fa);
+  color: #0f172a;
+}
+
 @media (max-width: 960px) {
   .shell {
     flex-direction: column;

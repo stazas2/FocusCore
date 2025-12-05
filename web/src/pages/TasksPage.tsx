@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { apiRequest } from '../services/api';
 import type { Task, TaskStatus } from '../types';
+import { useNotifications } from '../hooks/useNotifications';
 
 interface CreateTaskPayload {
   title: string;
@@ -24,6 +25,7 @@ const syncLabels = {
 
 export const TasksPage = () => {
   const { accessToken } = useAuth();
+  const { notify } = useNotifications();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,9 +73,12 @@ export const TasksPage = () => {
       setPriority(3);
       setPlannedDay('');
       await loadTasks();
+      notify({ type: 'success', message: 'Задача создана' });
       window.dispatchEvent(new Event('focuscore:refresh-stats'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось создать задачу');
+      const message = err instanceof Error ? err.message : 'Не удалось создать задачу';
+      setError(message);
+      notify({ type: 'error', message });
     }
   };
 
@@ -86,9 +91,12 @@ export const TasksPage = () => {
         body: { status },
       });
       await loadTasks();
+      notify({ type: 'success', message: 'Статус задачи обновлён' });
       window.dispatchEvent(new Event('focuscore:refresh-stats'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось обновить задачу');
+      const message = err instanceof Error ? err.message : 'Не удалось обновить задачу';
+      setError(message);
+      notify({ type: 'error', message });
     }
   };
 
@@ -99,10 +107,13 @@ export const TasksPage = () => {
     setTasks((current) => current.filter((task) => task.id !== id));
     try {
       await apiRequest(`/tasks/${id}`, { method: 'DELETE', token: accessToken });
+      notify({ type: 'success', message: 'Задача удалена' });
       window.dispatchEvent(new Event('focuscore:refresh-stats'));
     } catch (err) {
       setTasks(previousTasks);
-      setError(err instanceof Error ? err.message : 'Не удалось удалить задачу');
+      const message = err instanceof Error ? err.message : 'Не удалось удалить задачу';
+      setError(message);
+      notify({ type: 'error', message });
     }
   };
 
