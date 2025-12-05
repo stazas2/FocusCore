@@ -11,14 +11,22 @@
 
 ## Backend (текущий прогресс)
 
-- Node.js + TypeScript, Express 5, Prisma 5, PostgreSQL.
-- Структура модулей: `auth`, `goals`, `tasks`, `sessions`, `stats`, общие middlewares и PrismaClient.
-- Скрипты: `npm run dev`, `npm run build`, `npm start`.
-- `.env`: скопируйте `backend/.env.example` и задайте `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL`, `PORT`.
-- Prisma: схема описана, сгенерирован клиент и миграция (`prisma/migrations/0001_init`). Примените вручную командой `npx prisma migrate dev --name init` после подключения к PostgreSQL.
-- Новая миграция `0002_add_task_completed_at` добавляет поле `completedAt` (используется для ежедневной статистики). Выполните `npx prisma migrate dev --name add_task_completed_at` или примените SQL из `prisma/migrations/0002_add_task_completed_at/migration.sql`.
-- API: реализованы `/auth` (register/login/refresh), `/goals`, `/tasks` (все операции создают/читают/обновляют задачи в Notion и синхронизируют локальный кэш), `/sessions` (start/finish/daily/weekly), `/stats` (daily/weekly) и `/integrations/notion` (connect/sync).
-- Проверка готовности: `npm run dev` в `backend/` и `curl http://localhost:4000/health`.
+- Express 5 + TypeScript + Prisma 5 поверх PostgreSQL. Postgres — основной источник данных, Notion служит интеграцией/зеркалом.
+- Модули: `auth`, `goals`, `tasks`, `sessions`, `stats`, `integrations/notion`, `integrations/telegram`, очередь (`modules/queue`) и фоновые воркеры (`src/workers/*`).
+- Скрипты: `npm run dev`, `npm run build`, `npm start`, `npm run worker` (Bull-очередь для синков и уведомлений), `npm run pull-sync` (периодический Notion pull).
+- `.env`: см. `backend/.env.example` — помимо базовых переменных добавлены `NOTION_TOKEN`, `NOTION_DATABASE_ID`, `REDIS_URL`, `NOTION_PULL_INTERVAL_MS`, `TELEGRAM_BOT_URL`, `TELEGRAM_BOT_SECRET`.
+- Prisma миграции:
+  - `0001_init` — базовые сущности.
+  - `0002_add_task_completed_at` — поле `completedAt` для статистики.
+  - `0003_sync_fields_activity_log` — `syncStatus`, `ActivityLog`, индексы.
+  - `0004_telegram_link_fields` — расширенные поля `TelegramLink` (linkCode, telegramId, botAccessToken и т.д.).
+  Примените `npx prisma migrate dev` (или отдельные SQL из `prisma/migrations/*`).
+- API:
+  - `/auth`, `/goals`, `/tasks`, `/sessions`, `/stats` — работают только с Postgres, Notion обновляется через очередь `task.sync`.
+  - `/integrations/notion` — connect/sync/status (pull/ push).
+  - `/integrations/telegram` — link/status/unlink/confirm + серверные команды `/commands/*` для бота.
+- Очередь (`Bull` + Redis) обслуживает задачи `task.sync`, `task.delete`, `notification.telegram`.
+- Проверка готовности: `npm run dev` и `curl http://localhost:4000/health`.
 
 ### Интеграция с Notion
 
@@ -38,16 +46,28 @@
 - Контекст авторизации хранит access/refresh токены в LocalStorage, поддерживает login/register/refresh/logout.
 - Страницы:
   - `/login` — формы входа и регистрации.
-  - `/` — дашборд со статистикой `/stats/daily`.
-  - `/tasks` — фильтруемый список задач, создание, обновление статусов, удаление.
+  - `/` — дашборд со статистикой, статусами Notion/Telegram и генерацией кода для бота.
+  - `/tasks` — CRUD + фильтры, оптимистичные удаления и тосты.
   - `/pomodoro` — запуск/завершение сессий и обзор дневного лога.
-- ENV: скопируйте `web/.env.example` → `.env` и задайте `VITE_API_URL` (по умолчанию `http://localhost:4000`).
+- ENV: скопируйте `web/.env.example` → `.env`, задайте `VITE_API_URL` (`http://localhost:4000` по умолчанию).
 - Скрипты: `npm run dev`, `npm run build`, `npm run preview` (Node 20+ рекомендуется из-за требований Vite 7).
+
+## Telegram bot
+
+- Код в `bot/` (Grammy + Express + TypeScript). Скрипты: `npm run dev`, `npm run build`, `npm start`.
+- `.env`: `BOT_TOKEN`, `BACKEND_URL`, `BOT_SECRET`, `BOT_PORT` (см. `bot/.env.example`). `BOT_SECRET` должен совпадать с `TELEGRAM_BOT_SECRET` backend-а.
+- Возможности:
+  - `/start <код>` — привязка пользователя (код генерируется на дашборде → POST `/integrations/telegram/link`).
+  - `/today` — список задач на сегодня через `/integrations/telegram/commands/today`.
+  - `/complete <taskId>` — завершение задачи.
+  - HTTP endpoint `/notify` принимает события из backend воркера и отправляет сообщения пользователям.
+- Перед стартом убедитесь, что Redis очередь работает (`docker start focuscore-redis`) и backend воркер `npm run worker` запущен — так бот получит уведомления.
 
 ## Следующие шаги
 
-1. Для backend — подключить боевой Postgres и прогнать `prisma migrate dev`, затем покрыть интеграционными тестами основные сценарии.
-2. Для web — обвязать реальные интеграции (Notion/Telegram) и расширить UI (цели, weekly stats, полноценный помодоро-таймер).
-3. Начать работу над сервисом интеграций/ботом и вести документацию в `docs/`.
+1. Backend — добить сервисный слой (TaskService/SessionService), вынести Notion pull в отдельный worker с `lastKnownHash`, добавить dead-letter и мониторинг очереди.
+2. Web — расширить дашборд (weekly статистика, состояние синков), добавить алерты при `syncStatus=failed`, отдельную страницу профиля с настройками бота и интеграций.
+3. Bot — хранить токены в персистентном хранилище, добавить ежедневные дайджесты и быстрые кнопки для Pomodoro.
+4. Документация — см. `docs/backend-sync-plan.md`, `docs/notion-columns.md`, `docs/telegram-integration.md` для актуальных схем и чек-листов.
 
 Все изменения фиксируйте небольшими коммитами и сверяйтесь с планом.

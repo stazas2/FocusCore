@@ -1,8 +1,42 @@
 import { Job } from 'bull';
+import fetch from 'node-fetch';
 import { jobQueue } from '../modules/queue/jobQueue';
-import { JobPayload } from '../modules/queue/jobTypes';
+import { JobPayload, TelegramNotificationJob } from '../modules/queue/jobTypes';
 import { prisma } from '../lib/prisma';
 import { createNotionTask, updateNotionTask, deleteNotionTask } from '../modules/integrations/notion.service';
+import { env } from '../config/env';
+
+const notifyTelegram = async (payload: TelegramNotificationJob) => {
+  if (!env.TELEGRAM_BOT_URL || !env.TELEGRAM_BOT_SECRET) {
+    console.warn('[telegram] BOT url or secret is not configured, skipping notification');
+    return;
+  }
+
+  const link = await prisma.telegramLink.findUnique({ where: { userId: payload.userId } });
+  if (!link || !link.confirmed || !link.telegramId || !link.botAccessToken) {
+    return;
+  }
+
+  await fetch(`${env.TELEGRAM_BOT_URL}/notify`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-bot-secret': env.TELEGRAM_BOT_SECRET,
+    },
+    body: JSON.stringify({
+      telegramId: link.telegramId,
+      botAccessToken: link.botAccessToken,
+      template: payload.template,
+      payload: payload.payload,
+      username: link.telegramUsername,
+    }),
+  });
+
+  await prisma.telegramLink.update({
+    where: { id: link.id },
+    data: { lastPingAt: new Date() },
+  });
+};
 
 const processJob = async (payload: JobPayload) => {
   if (payload.type === 'task.sync') {
@@ -60,6 +94,13 @@ const processJob = async (payload: JobPayload) => {
       await deleteNotionTask(payload.userId, payload.notionPageId);
     } catch (error) {
       console.error('[task.delete] failed', payload.taskId ?? payload.notionPageId, error);
+      throw error;
+    }
+  } else if (payload.type === 'notification.telegram') {
+    try {
+      await notifyTelegram(payload);
+    } catch (error) {
+      console.error('[telegram.notification] failed', payload.userId, error);
       throw error;
     }
   }

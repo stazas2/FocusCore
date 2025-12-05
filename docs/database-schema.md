@@ -183,8 +183,13 @@
 |------|-----|----------|-------------|
 | id | String (cuid) | Уникальный идентификатор | PRIMARY KEY |
 | userId | String | ID пользователя | FK → User.id, UNIQUE, NOT NULL |
-| telegramUsername | String | Username в Telegram | UNIQUE, NOT NULL |
+| telegramUsername | String | Username в Telegram | UNIQUE, NULLABLE |
+| telegramId | String | ID чата/пользователя в Telegram | UNIQUE, NULLABLE |
 | confirmed | Boolean | Подтверждена ли связь | DEFAULT false |
+| linkCode | String | Одноразовый код для линковки | UNIQUE, NULLABLE |
+| linkCodeExpiresAt | DateTime | Истечение кода | NULLABLE |
+| botAccessToken | String | Токен, которым бот авторизуется в API | UNIQUE, NULLABLE |
+| lastPingAt | DateTime | Последнее взаимодействие с ботом | NULLABLE |
 | createdAt | DateTime | Время создания связи | DEFAULT now() |
 
 **Связи**:
@@ -197,6 +202,12 @@
 
 ### 0002_add_task_completed_at
 Добавление поля `completedAt` в таблицу `Task` для отслеживания времени завершения задач. Это поле используется для статистики и аналитики.
+
+### 0003_sync_fields_activity_log
+Расширение таблицы `Task` полями `syncStatus`, `syncVersion`, `lastSyncError`, добавление таблицы `ActivityLog`, индексов для статистики и синхронизации.
+
+### 0004_telegram_link_fields
+Добавление полей в `TelegramLink` для полноценной интеграции бота: `telegramId`, `linkCode`, `botAccessToken`, `lastPingAt`, возможность повторной привязки по коду.
 
 ## Планируемые изменения
 

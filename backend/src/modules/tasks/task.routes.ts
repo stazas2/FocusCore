@@ -7,6 +7,7 @@ import { authMiddleware } from '../../middlewares/auth';
 import { getDayRange } from '../../utils/dateRange';
 import { createTaskSchema, taskIdParamSchema, taskQuerySchema, updateTaskSchema } from './task.schemas';
 import { syncNotionTasks, type TaskStatus } from '../integrations/notion.service';
+import { notifyTelegramTaskEvent } from '../integrations/telegram.service';
 import { enqueueTaskDelete, enqueueTaskSync } from '../queue/jobProducer';
 
 const normalizePlannedDay = (value?: string | null) => {
@@ -50,6 +51,13 @@ taskRouter.post('/', async (req, res, next) => {
     await logActivity(req.user!.userId, 'task', baseTask.id, 'created', {
       status: data.status,
       plannedDay: plannedDay?.toISOString() ?? null,
+    });
+
+    await notifyTelegramTaskEvent(req.user!.userId, 'task_created', {
+      id: baseTask.id,
+      title: baseTask.title,
+      status: baseTask.status,
+      plannedDay: baseTask.plannedDay,
     });
 
     await enqueueTaskSync(baseTask.id, 'push');
@@ -139,6 +147,15 @@ taskRouter.patch('/:id', async (req, res, next) => {
       status: nextStatus,
     });
 
+    if (statusToDone) {
+      await notifyTelegramTaskEvent(req.user!.userId, 'task_completed', {
+        id: updatedTask.id,
+        title: updatedTask.title,
+        status: updatedTask.status,
+        plannedDay: updatedTask.plannedDay,
+      });
+    }
+
     await enqueueTaskSync(task.id, 'push');
 
     const finalTask = await prisma.task.findUnique({
@@ -169,8 +186,16 @@ taskRouter.delete('/:id', async (req, res, next) => {
       await enqueueTaskDelete(req.user!.userId, task.notionPageId, task.id);
     }
 
+    const snapshot = {
+      id: task.id,
+      title: task.title,
+      status: task.status,
+      plannedDay: task.plannedDay ?? null,
+    };
+
     await prisma.task.delete({ where: { id: task.id } });
     await logActivity(req.user!.userId, 'task', task.id, 'deleted');
+    await notifyTelegramTaskEvent(req.user!.userId, 'task_deleted', snapshot);
     res.status(204).send();
   } catch (error) {
     next(error);

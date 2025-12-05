@@ -99,12 +99,17 @@ model NotionIntegration {
 }
 
 model TelegramLink {
-  id               String   @id @default(cuid())
-  user             User     @relation(fields: [userId], references: [id])
-  userId           String   @unique
-  telegramUsername String   @unique
-  confirmed        Boolean  @default(false)
-  createdAt        DateTime @default(now())
+  id                String   @id @default(cuid())
+  user              User     @relation(fields: [userId], references: [id])
+  userId            String   @unique
+  telegramUsername  String?  @unique
+  telegramId        String?  @unique
+  confirmed         Boolean  @default(false)
+  linkCode          String?  @unique
+  linkCodeExpiresAt DateTime?
+  botAccessToken    String?  @unique
+  lastPingAt        DateTime?
+  createdAt         DateTime @default(now())
 }
 
 model ActivityLog {

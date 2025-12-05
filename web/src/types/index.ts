@@ -66,3 +66,11 @@ export interface IntegrationStatus {
   lastSyncAt: string | null;
   totals: Record<SyncStatus, number>;
 }
+
+export interface TelegramStatus {
+  connected: boolean;
+  telegramUsername: string | null;
+  linkCode: string | null;
+  linkCodeExpiresAt: string | null;
+  lastPingAt: string | null;
+}

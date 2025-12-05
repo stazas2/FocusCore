@@ -15,6 +15,8 @@ const envSchema = z.object({
   NOTION_DATABASE_ID: z.string().optional(),
   REDIS_URL: z.string().optional(),
   NOTION_PULL_INTERVAL_MS: z.coerce.number().default(300000),
+  TELEGRAM_BOT_URL: z.string().optional(),
+  TELEGRAM_BOT_SECRET: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);

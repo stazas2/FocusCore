@@ -46,6 +46,14 @@
 - [ ] Покрыть критичные сервисы тестами (unit + integration).
 - [ ] Настроить monitoring (логирование sync job, alert на ошибки).
 
+## 7. Интеграция с Telegram (бот)
+- [ ] Документировать архитектуру бота (`docs/telegram-integration.md`) и обновить README (backend + bot).
+- [ ] Расширить Prisma-модель `TelegramLink` (telegramId, linkCode, botAccessToken, lastPingAt).
+- [ ] Добавить эндпоинты `POST /integrations/telegram/{link,confirm,unlink,status}`.
+- [ ] Очередь `notification.telegram` + worker, который шлёт события в бот.
+- [ ] Инициализировать `bot/` сервис (Telegraf/Grammy), реализовать команды `/start`, `/today`, `/complete`.
+- [ ] UI-профиль: кнопка «Подключить Telegram», отображение статуса.
+
 **Примечания**:
 - Основной API должен оставаться отзывчивым, поэтому любые длительные операции (Notion fetch) нужно выносить в фон.
 - В портфолио подчёркивать: схема БД, миграции, async worker, интеграция с внешним API, UI indicators.
